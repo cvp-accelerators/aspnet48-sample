@@ -1,151 +1,240 @@
-﻿@{
+@model EventRegistrationSystem.Models.UserRoleViewModel
+@{
     ViewBag.Title = "Manage User Roles";
-    bool isAdmin = ViewBag.IsAdmin;
-    bool isOrganizer = ViewBag.IsOrganizer;
-    bool isUser = ViewBag.IsUser;
-    string userId = ViewBag.UserId;
-    string userName = ViewBag.UserName;
 }
 
-<h2>Manage Roles for @userName</h2>
-
-@if (TempData["SuccessMessage"] != null)
-{
-    <div class="alert alert-success">
-        @TempData["SuccessMessage"]
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <h2>Manage Roles for @Model.UserName</h2>
+            <hr />
+        </div>
     </div>
-}
 
-@if (TempData["ErrorMessage"] != null)
-{
-    <div class="alert alert-danger">
-        @TempData["ErrorMessage"]
-    </div>
-}
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible">
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+            @TempData["SuccessMessage"]
+        </div>
+    }
 
-<div class="row">
-    <div class="col-md-6">
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title">Current Roles</h3>
-            </div>
-            <div class="panel-body">
-                <table class="table">
-                    <tr>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                    <tr>
-                        <td>Admin</td>
-                        <td>
-                            @if (isAdmin)
-                            {
-                                <span class="label label-success">Active</span>
-                            }
-                            else
-                            {
-                                <span class="label label-default">Inactive</span>
-                            }
-                        </td>
-                        <td>
-                            @if (isAdmin)
-                            {
-                                using (Html.BeginForm("RemoveFromRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="Admin" />
-                                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-                                }
-                            }
-                            else
-                            {
-                                using (Html.BeginForm("AddToRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="Admin" />
-                                    <button type="submit" class="btn btn-success btn-sm">Add</button>
-                                }
-                            }
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>Organizer</td>
-                        <td>
-                            @if (isOrganizer)
-                            {
-                                <span class="label label-success">Active</span>
-                            }
-                            else
-                            {
-                                <span class="label label-default">Inactive</span>
-                            }
-                        </td>
-                        <td>
-                            @if (isOrganizer)
-                            {
-                                using (Html.BeginForm("RemoveFromRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="Organizer" />
-                                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-                                }
-                            }
-                            else
-                            {
-                                using (Html.BeginForm("AddToRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="Organizer" />
-                                    <button type="submit" class="btn btn-success btn-sm">Add</button>
-                                }
-                            }
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>User</td>
-                        <td>
-                            @if (isUser)
-                            {
-                                <span class="label label-success">Active</span>
-                            }
-                            else
-                            {
-                                <span class="label label-default">Inactive</span>
-                            }
-                        </td>
-                        <td>
-                            @if (isUser)
-                            {
-                                using (Html.BeginForm("RemoveFromRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="User" />
-                                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-                                }
-                            }
-                            else
-                            {
-                                using (Html.BeginForm("AddToRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
-                                {
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="userId" value="@userId" />
-                                    <input type="hidden" name="roleName" value="User" />
-                                    <button type="submit" class="btn btn-success btn-sm">Add</button>
-                                }
-                            }
-                        </td>
-                    </tr>
-                </table>
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible">
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+            @TempData["ErrorMessage"]
+        </div>
+    }
+
+    <div class="row">
+        <!-- User Information -->
+        <div class="col-md-4">
+            <div class="panel panel-info">
+                <div class="panel-heading">
+                    <h3 class="panel-title">User Information</h3>
+                </div>
+                <div class="panel-body">
+                    <dl class="dl-horizontal">
+                        <dt>Username:</dt>
+                        <dd><strong>@Model.UserName</strong></dd>
+                        <dt>Email:</dt>
+                        <dd>@Model.Email</dd>
+                        <dt>User ID:</dt>
+                        <dd><small class="text-muted">@Model.UserId</small></dd>
+                    </dl>
+                </div>
             </div>
         </div>
-        <div>
-            @Html.ActionLink("Back to Users", "Users", null, new { @class = "btn btn-default" })
+
+        <!-- Role Management -->
+        <div class="col-md-8">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h3 class="panel-title">Role Management</h3>
+                </div>
+                <div class="panel-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Description</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var role in Model.AvailableRoles)
+                                {
+                                    var hasRole = Model.CurrentRoles.Contains(role);
+                                    var canRemove = role != "Admin" || Model.CanRemoveAdmin;
+
+                                    <tr>
+                                        <td>
+                                            <strong>@role</strong>
+                                        </td>
+                                        <td>
+                                            @if (hasRole)
+                                            {
+                                                <span class="label label-success">
+                                                    <i class="fa fa-check"></i> Active
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="label label-default">
+                                                    <i class="fa fa-times"></i> Inactive
+                                                </span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @switch (role)
+                                            {
+                                                case "Admin":
+                                                    <span class="text-muted">Full system administration access</span>
+                                                    break;
+                                                case "Organizer":
+                                                    <span class="text-muted">Can create and manage events</span>
+                                                    break;
+                                                case "User":
+                                                    <span class="text-muted">Standard user access</span>
+                                                    break;
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            @if (hasRole)
+                                            {
+                                                @if (canRemove)
+                                                {
+                                                    using (Html.BeginForm("RemoveRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
+                                                    {
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="UserId" value="@Model.UserId" />
+                                                        <input type="hidden" name="RoleName" value="@role" />
+                                                        <button type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#removeRoleModal" data-role="@role" data-user="@Model.UserName">
+                                                            <i class="fa fa-minus"></i> Remove
+                                                        </button>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-danger btn-sm" disabled title="Cannot remove the last administrator">
+                                                        <i class="fa fa-lock"></i> Protected
+                                                    </button>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                using (Html.BeginForm("AddRole", "Admin", FormMethod.Post, new { style = "display: inline;" }))
+                                                {
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="UserId" value="@Model.UserId" />
+                                                    <input type="hidden" name="RoleName" value="@role" />
+                                                    <button type="submit" class="btn btn-success btn-sm">
+                                                        <i class="fa fa-plus"></i> Add
+                                                    </button>
+                                                }
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="panel panel-default">
+                <div class="panel-body text-center">
+                    <div class="btn-group" role="group">
+                        @Html.ActionLink("Back to Users", "Users", null, new { @class = "btn btn-default" })
+                        @Html.ActionLink("User Details", "UserDetails", new { id = Model.UserId }, new { @class = "btn btn-info" })
+                        @Html.ActionLink("Admin Dashboard", "Index", null, new { @class = "btn btn-primary" })
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+<!-- Remove Role Confirmation Modal -->
+<div class="modal fade" id="removeRoleModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Remove Role</h4>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to remove the <strong id="removeRoleName"></strong> role from user <strong id="removeUserName"></strong>?</p>
+                <div class="alert alert-warning">
+                    <i class="fa fa-warning"></i>
+                    <strong>Warning:</strong> This action will immediately affect the user's access permissions.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmRemoveRole">Remove Role</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            var currentForm;
+
+            // Auto-dismiss alerts after 5 seconds
+            setTimeout(function() {
+                $('.alert').fadeOut('slow');
+            }, 5000);
+
+            // Setup remove role confirmation modal
+            $('#removeRoleModal').on('show.bs.modal', function (event) {
+                var button = $(event.relatedTarget);
+                var role = button.data('role');
+                var user = button.data('user');
+                currentForm = button.closest('form');
+
+                $('#removeRoleName').text(role);
+                $('#removeUserName').text(user);
+            });
+
+            // Handle confirmed role removal
+            $('#confirmRemoveRole').click(function() {
+                if (currentForm) {
+                    $('#removeRoleModal').modal('hide');
+                    currentForm.submit();
+                }
+            });
+
+            // Enable tooltips
+            $('[title]').tooltip();
+
+            // Add loading states to buttons
+            $('form').on('submit', function() {
+                $(this).find('button[type="submit"]').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
+            });
+        });
+    </script>
+
+    <style>
+        .panel-body dl.dl-horizontal dt {
+            width: 80px;
+        }
+        .panel-body dl.dl-horizontal dd {
+            margin-left: 100px;
+        }
+
+        .table > tbody > tr > td {
+            vertical-align: middle;
+        }
+    </style>
+}

@@ -1,0 +1,400 @@
+@model EventRegistrationSystem.Models.AdminUserDetailViewModel
+@{
+    ViewBag.Title = "User Details - " + Model.UserName;
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-12">
+            <h2>User Details: @Model.UserName</h2>
+            <hr />
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible">
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible">
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+            @TempData["ErrorMessage"]
+        </div>
+    }
+
+    <div class="row">
+        <!-- User Information -->
+        <div class="col-md-4">
+            <div class="panel panel-primary">
+                <div class="panel-heading">
+                    <h3 class="panel-title">
+                        <i class="fa fa-user"></i> User Information
+                    </h3>
+                </div>
+                <div class="panel-body">
+                    <dl class="dl-horizontal">
+                        <dt>Username:</dt>
+                        <dd><strong>@Model.UserName</strong></dd>
+
+                        <dt>Email:</dt>
+                        <dd>
+                            @Model.Email
+                            @if (Model.EmailConfirmed)
+                            {
+                                <i class="fa fa-check-circle text-success" title="Email confirmed"></i>
+                            }
+                            else
+                            {
+                                <i class="fa fa-exclamation-triangle text-warning" title="Email not confirmed"></i>
+                            }
+                        </dd>
+
+                        <dt>Phone:</dt>
+                        <dd>
+                            @if (!string.IsNullOrEmpty(Model.PhoneNumber))
+                            {
+                                @Model.PhoneNumber
+                                @if (Model.PhoneNumberConfirmed)
+                                {
+                                    <i class="fa fa-check-circle text-success" title="Phone confirmed"></i>
+                                }
+                            }
+                            else
+                            {
+                                <span class="text-muted">Not provided</span>
+                            }
+                        </dd>
+
+                        <dt>2FA Enabled:</dt>
+                        <dd>
+                            @if (Model.TwoFactorEnabled)
+                            {
+                                <span class="label label-success">Yes</span>
+                            }
+                            else
+                            {
+                                <span class="label label-default">No</span>
+                            }
+                        </dd>
+
+                        <dt>Account Status:</dt>
+                        <dd>
+                            @if (Model.LockoutEndDateUtc.HasValue && Model.LockoutEndDateUtc > DateTime.UtcNow)
+                            {
+                                <span class="label label-danger">Locked</span>
+                                <br />
+                                <small class="text-muted">Until: @Model.LockoutEndDateUtc.Value.ToString("MM/dd/yyyy HH:mm")</small>
+                            }
+                            else
+                            {
+                                <span class="label label-success">Active</span>
+                            }
+                        </dd>
+
+                        <dt>Failed Logins:</dt>
+                        <dd>
+                            <span class="badge @(Model.AccessFailedCount > 0 ? "badge-warning" : "")">
+                                @Model.AccessFailedCount
+                            </span>
+                        </dd>
+
+                        <dt>User ID:</dt>
+                        <dd><small class="text-muted">@Model.Id</small></dd>
+                    </dl>
+                </div>
+            </div>
+
+            <!-- Current Roles -->
+            <div class="panel panel-info">
+                <div class="panel-heading">
+                    <h3 class="panel-title">
+                        <i class="fa fa-key"></i> Current Roles
+                    </h3>
+                </div>
+                <div class="panel-body">
+                    @if (Model.Roles.Any())
+                    {
+                        @foreach (var role in Model.Roles)
+                        {
+                            <span class="label @(role == "Admin" ? "label-danger" : role == "Organizer" ? "label-info" : "label-default") role-label">
+                                @role
+                            </span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="text-muted">No roles assigned</span>
+                    }
+
+                    <hr />
+                    <div class="text-center">
+                        @Html.ActionLink("Manage Roles", "UserRoles", new { id = Model.Id }, new { @class = "btn btn-primary btn-sm" })
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics and Activity -->
+        <div class="col-md-8">
+            <!-- User Statistics -->
+            <div class="panel panel-success">
+                <div class="panel-heading">
+                    <h3 class="panel-title">
+                        <i class="fa fa-bar-chart"></i> User Statistics
+                    </h3>
+                </div>
+                <div class="panel-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="stat-item text-center">
+                                <h3 class="text-primary">@(Model.Statistics?.EventsCreated ?? 0)</h3>
+                                <small class="text-muted">Events Created</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-item text-center">
+                                <h3 class="text-info">@(Model.Statistics?.EventsRegistered ?? 0)</h3>
+                                <small class="text-muted">Events Registered</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-item text-center">
+                                <h3 class="text-warning">@(Model.Statistics?.TotalLogins ?? 0)</h3>
+                                <small class="text-muted">Total Logins</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="stat-item text-center">
+                                <h3 class="text-success">
+                                    @if (Model.Statistics?.RegistrationDate != null)
+                                    {
+                                        @((DateTime.Now - Model.Statistics.RegistrationDate).Days)
+                                    }
+                                    else
+                                    {
+                                        @Html.Raw("N/A")
+                                    }
+                                </h3>
+                                <small class="text-muted">Days as Member</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr />
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>Registration Date:</strong><br />
+                            <span class="text-muted">
+                                @if (Model.Statistics?.RegistrationDate != null)
+                                {
+                                    @Model.Statistics.RegistrationDate.ToString("MMMM dd, yyyy 'at' HH:mm")
+                                }
+                                else
+                                {
+                                    @Html.Raw("Unknown")
+                                }
+                            </span>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Last Login:</strong><br />
+                            <span class="text-muted">
+                                @if (Model.Statistics?.LastLoginDate != null)
+                                {
+                                    @Model.Statistics.LastLoginDate.Value.ToString("MMMM dd, yyyy 'at' HH:mm")
+                                }
+                                else
+                                {
+                                    @Html.Raw("Never logged in")
+                                }
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    <h3 class="panel-title">
+                        <i class="fa fa-history"></i> Recent Activity
+                    </h3>
+                </div>
+                <div class="panel-body">
+                    @if (Model.RecentActivity.Any())
+                    {
+                        <div class="activity-timeline" style="max-height: 300px; overflow-y: auto;">
+                            @foreach (var activity in Model.RecentActivity)
+                            {
+                                <div class="media activity-item">
+                                    <div class="media-left">
+                                        <i class="fa fa-circle activity-icon"></i>
+                                    </div>
+                                    <div class="media-body">
+                                        <h6 class="media-heading">
+                                            @activity.Action
+                                            <small class="text-muted pull-right">
+                                                @activity.Timestamp.ToString("MM/dd HH:mm")
+                                            </small>
+                                        </h6>
+                                        <p class="text-muted">@activity.Details</p>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center text-muted">
+                            <i class="fa fa-clock-o fa-3x"></i>
+                            <p>No recent activity to display.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="panel panel-default">
+                <div class="panel-body text-center">
+                    <div class="btn-group" role="group">
+                        @Html.ActionLink("Back to Users", "Users", null, new { @class = "btn btn-default" })
+                        @Html.ActionLink("Manage Roles", "UserRoles", new { id = Model.Id }, new { @class = "btn btn-primary" })
+
+                        @if (!(Model.LockoutEndDateUtc.HasValue && Model.LockoutEndDateUtc > DateTime.UtcNow))
+                        {
+                            <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#deactivateModal">
+                                <i class="fa fa-ban"></i> Deactivate User
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-success" disabled>
+                                <i class="fa fa-lock"></i> User Already Deactivated
+                            </button>
+                        }
+
+                        @Html.ActionLink("Admin Dashboard", "Index", null, new { @class = "btn btn-info" })
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deactivate User Modal -->
+<div class="modal fade" id="deactivateModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Deactivate User</h4>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to deactivate user <strong>@Model.UserName</strong>?</p>
+                <div class="alert alert-danger">
+                    <i class="fa fa-warning"></i>
+                    <strong>Warning:</strong> This will prevent the user from logging into the system. This action can be reversed by an administrator.
+                </div>
+            </div>
+            <div class="modal-footer">
+                @using (Html.BeginForm("DeactivateUser", "Admin", FormMethod.Post))
+                {
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fa fa-ban"></i> Deactivate User
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            // Auto-dismiss alerts after 5 seconds
+            setTimeout(function() {
+                $('.alert').fadeOut('slow');
+            }, 5000);
+
+            // Enable tooltips
+            $('[title]').tooltip();
+
+            // Add loading states to buttons
+            $('form').on('submit', function() {
+                $(this).find('button[type="submit"]').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Processing...');
+            });
+        });
+    </script>
+
+    <style>
+        .role-label {
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+
+        .stat-item {
+            padding: 10px;
+            border: 1px solid #e5e5e5;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        .activity-timeline {
+            position: relative;
+        }
+
+        .activity-item {
+            margin-bottom: 15px;
+            padding-left: 25px;
+            position: relative;
+            border-left: 2px solid #e5e5e5;
+        }
+
+        .activity-item:last-child {
+            border-left: none;
+        }
+
+        .activity-icon {
+            position: absolute;
+            left: -6px;
+            top: 8px;
+            color: #337ab7;
+            background: white;
+            font-size: 10px;
+        }
+
+        .panel-body dl.dl-horizontal dt {
+            width: 120px;
+        }
+
+        .panel-body dl.dl-horizontal dd {
+            margin-left: 140px;
+        }
+
+        @media (max-width: 767px) {
+            .panel-body dl.dl-horizontal dt {
+                width: auto;
+                float: none;
+                text-align: left;
+                font-weight: bold;
+            }
+
+            .panel-body dl.dl-horizontal dd {
+                margin-left: 0;
+                margin-bottom: 10px;
+            }
+        }
+    </style>
+}

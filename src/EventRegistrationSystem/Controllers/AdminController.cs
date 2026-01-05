@@ -21,43 +21,96 @@ namespace EventRegistrationSystem.Controllers
     public class AdminController : Controller
     {
         private readonly IRoleRepository _roleRepository;
+        private readonly IUserRepository _userRepository;
         private ApplicationUserManager _userManager;
 
-        public AdminController(IRoleRepository roleRepository, ApplicationUserManager userManager = null)
+        public AdminController(IRoleRepository roleRepository, IUserRepository userRepository, ApplicationUserManager userManager = null)
         {
             _roleRepository = roleRepository;
+            _userRepository = userRepository;
             _userManager = userManager;
         }
 
         protected ApplicationUserManager UserManager => _userManager ?? HttpContext.GetOwinContext().GetUserManager<ApplicationUserManager>();
 
-        // GET: Admin/Users
-        public ActionResult Users()
+        // GET: Admin
+        public async Task<ActionResult> Index()
         {
-            //var userStore = new UserStore<ApplicationUser>(new ApplicationDbContext());
-            //var users = userStore.Users.ToList();
-            //return View(users);
+            var systemStats = await _userRepository.GetSystemStatisticsAsync();
+            var recentActivity = await _userRepository.GetRecentActivityAsync(20);
+            var usersByRole = await _roleRepository.GetUsersByRoleAsync();
 
-            // Get all users directly from the database
-            List<ApplicationUser> users = new List<ApplicationUser>();
-
-            using (var connection = DatabaseConfig.GetConnection())
+            var viewModel = new AdminDashboardViewModel
             {
-                connection.Open();
-                users = connection.Query<ApplicationUser>(@"
-            SELECT Id, UserName, Email, EmailConfirmed, PasswordHash, SecurityStamp,
-                   PhoneNumber, PhoneNumberConfirmed, TwoFactorEnabled, 
-                   LockoutEndDateUtc, LockoutEnabled, AccessFailedCount
-            FROM AspNetUsers
-            ORDER BY UserName").ToList();
+                SystemStats = systemStats,
+                RecentActivities = recentActivity,
+                UsersByRole = usersByRole
+            };
 
+            return View(viewModel);
+        }
+
+        // GET: Admin/Dashboard
+        public async Task<ActionResult> Dashboard()
+        {
+            return await Index();
+        }
+
+        // GET: Admin/Users
+        public async Task<ActionResult> Users(string searchTerm = null, string roleFilter = null, int page = 1, int pageSize = 20)
+        {
+            var request = new UserSearchRequest
+            {
+                SearchTerm = searchTerm,
+                RoleFilter = roleFilter,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            var viewModel = await _userRepository.GetUsersPagedAsync(request);
+            return View(viewModel);
+        }
+
+        // GET: Admin/UserDetails/userId
+        public async Task<ActionResult> UserDetails(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return HttpNotFound();
             }
 
-            return View(users);
+            var user = UserManager.FindById(id);
+            if (user == null)
+            {
+                return HttpNotFound();
+            }
+
+            var userStats = await _userRepository.GetUserStatisticsAsync(id);
+            var userRoles = await _roleRepository.GetUserRolesAsync(id);
+            var userActivity = await _userRepository.GetUserActivityAsync(id, 10);
+
+            var viewModel = new AdminUserDetailViewModel
+            {
+                Id = user.Id,
+                UserName = user.UserName,
+                Email = user.Email,
+                EmailConfirmed = user.EmailConfirmed,
+                PhoneNumber = user.PhoneNumber,
+                PhoneNumberConfirmed = user.PhoneNumberConfirmed,
+                TwoFactorEnabled = user.TwoFactorEnabled,
+                LockoutEndDateUtc = user.LockoutEndDateUtc,
+                LockoutEnabled = user.LockoutEnabled,
+                AccessFailedCount = user.AccessFailedCount,
+                Statistics = userStats,
+                Roles = userRoles,
+                RecentActivity = userActivity
+            };
+
+            return View(viewModel);
         }
 
         // GET: Admin/UserRoles/userId
-        public ActionResult UserRoles(string id)
+        public async Task<ActionResult> UserRoles(string id)
         {
             var user = UserManager.FindById(id);
             if (user == null)
@@ -65,63 +118,174 @@ namespace EventRegistrationSystem.Controllers
                 return HttpNotFound();
             }
 
-            ViewBag.UserId = id;
-            ViewBag.UserName = user.UserName;
+            var currentRoles = await _roleRepository.GetUserRolesAsync(id);
+            var availableRoles = new[] { Roles.Admin, Roles.Organizer, Roles.User };
+            var canRemoveAdmin = await _roleRepository.CanRemoveRoleAsync(id, Roles.Admin);
 
-            var userRoles = _roleRepository.GetUserRoles(id);
-            ViewBag.IsAdmin = userRoles.Any(r => r.RoleName == Roles.Admin);
-            ViewBag.IsOrganizer = userRoles.Any(r => r.RoleName == Roles.Organizer);
-            ViewBag.IsUser = userRoles.Any(r => r.RoleName == Roles.User);
+            var viewModel = new UserRoleViewModel
+            {
+                UserId = id,
+                UserName = user.UserName,
+                Email = user.Email,
+                CurrentRoles = currentRoles,
+                AvailableRoles = availableRoles,
+                CanRemoveAdmin = canRemoveAdmin
+            };
 
-            return View();
+            return View(viewModel);
         }
 
-        // POST: Admin/AddToRole
+        // POST: Admin/AddRole
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> AddRole(RoleManagementRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = "Invalid request data.";
+                return RedirectToAction("UserRoles", new { id = request.UserId });
+            }
+
+            var user = UserManager.FindById(request.UserId);
+            if (user == null)
+            {
+                return HttpNotFound();
+            }
+
+            var success = _roleRepository.AddUserToRole(request.UserId, request.RoleName);
+            if (success)
+            {
+                // Log the activity
+                await LogAdminAction($"Added role '{request.RoleName}' to user '{user.UserName}'");
+                TempData["SuccessMessage"] = $"Added {user.UserName} to the {request.RoleName} role.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = $"Failed to add {user.UserName} to the {request.RoleName} role.";
+            }
+
+            return RedirectToAction("UserRoles", new { id = request.UserId });
+        }
+
+        // POST: Admin/RemoveRole
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> RemoveRole(RoleManagementRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                TempData["ErrorMessage"] = "Invalid request data.";
+                return RedirectToAction("UserRoles", new { id = request.UserId });
+            }
+
+            var user = UserManager.FindById(request.UserId);
+            if (user == null)
+            {
+                return HttpNotFound();
+            }
+
+            // Check if we can remove this role
+            var canRemove = await _roleRepository.CanRemoveRoleAsync(request.UserId, request.RoleName);
+            if (!canRemove)
+            {
+                TempData["ErrorMessage"] = "Cannot remove the last administrator.";
+                return RedirectToAction("UserRoles", new { id = request.UserId });
+            }
+
+            var success = _roleRepository.RemoveUserFromRole(request.UserId, request.RoleName);
+            if (success)
+            {
+                // Log the activity
+                await LogAdminAction($"Removed role '{request.RoleName}' from user '{user.UserName}'");
+                TempData["SuccessMessage"] = $"Removed {user.UserName} from the {request.RoleName} role.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = $"Failed to remove {user.UserName} from the {request.RoleName} role.";
+            }
+
+            return RedirectToAction("UserRoles", new { id = request.UserId });
+        }
+
+        // POST: Admin/DeactivateUser/userId
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<ActionResult> DeactivateUser(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return HttpNotFound();
+            }
+
+            var user = UserManager.FindById(id);
+            if (user == null)
+            {
+                return HttpNotFound();
+            }
+
+            // Don't allow deactivating the last admin
+            var isAdmin = _roleRepository.UserIsInRole(id, Roles.Admin);
+            if (isAdmin)
+            {
+                var adminCount = await _roleRepository.GetAdminCountAsync();
+                if (adminCount <= 1)
+                {
+                    TempData["ErrorMessage"] = "Cannot deactivate the last administrator.";
+                    return RedirectToAction("UserDetails", new { id });
+                }
+            }
+
+            var success = await _userRepository.DeactivateUserAsync(id);
+            if (success)
+            {
+                // Log the activity
+                await LogAdminAction($"Deactivated user '{user.UserName}'");
+                TempData["SuccessMessage"] = $"User {user.UserName} has been deactivated.";
+            }
+            else
+            {
+                TempData["ErrorMessage"] = $"Failed to deactivate user {user.UserName}.";
+            }
+
+            return RedirectToAction("Users");
+        }
+
+        // AJAX endpoint for user search
+        [HttpPost]
+        public async Task<JsonResult> SearchUsers(UserSearchRequest request)
+        {
+            try
+            {
+                var result = await _userRepository.GetUsersPagedAsync(request);
+                return Json(new { success = true, data = result });
+            }
+            catch (System.Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
+            }
+        }
+
+        // Legacy methods for backward compatibility
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult AddToRole(string userId, string roleName)
         {
-            var user = UserManager.FindById(userId);
-            if (user == null)
-            {
-                return HttpNotFound();
-            }
-
-            _roleRepository.AddUserToRole(userId, roleName);
-
-            TempData["SuccessMessage"] = $"Added {user.UserName} to the {roleName} role.";
-            return RedirectToAction("UserRoles", new { id = userId });
+            return AddRole(new RoleManagementRequest { UserId = userId, RoleName = roleName }).Result;
         }
 
-        // POST: Admin/RemoveFromRole
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult RemoveFromRole(string userId, string roleName)
         {
-            var user = UserManager.FindById(userId);
-            if (user == null)
-            {
-                return HttpNotFound();
-            }
+            return RemoveRole(new RoleManagementRequest { UserId = userId, RoleName = roleName }).Result;
+        }
 
-            // Don't allow removing the last admin
-            if (roleName == Roles.Admin)
-            {
-                var adminUsers = UserManager.Users
-                    .Where(u => _roleRepository.UserIsInRole(u.Id, Roles.Admin))
-                    .Count();
-
-                if (adminUsers <= 1)
-                {
-                    TempData["ErrorMessage"] = "Cannot remove the last administrator.";
-                    return RedirectToAction("UserRoles", new { id = userId });
-                }
-            }
-
-            _roleRepository.RemoveUserFromRole(userId, roleName);
-
-            TempData["SuccessMessage"] = $"Removed {user.UserName} from the {roleName} role.";
-            return RedirectToAction("UserRoles", new { id = userId });
+        private async Task LogAdminAction(string action)
+        {
+            // Simple logging - in a real system, you'd want more sophisticated logging
+            // For now, we'll just store it as a simple record
+            // This could be enhanced to use a proper logging framework
+            System.Diagnostics.Debug.WriteLine($"[ADMIN ACTION] {User.Identity.GetUserName()}: {action} at {System.DateTime.UtcNow}");
         }
     }
 }

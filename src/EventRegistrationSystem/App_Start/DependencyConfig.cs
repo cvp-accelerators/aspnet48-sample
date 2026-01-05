@@ -30,6 +30,7 @@ namespace EventRegistrationSystem
             container.RegisterType<IEventRepository, EventRepository>();
             container.RegisterType<IRegistrationRepository, RegistrationRepository>();
             container.RegisterType<IRoleRepository, RoleRepository>();
+            container.RegisterType<IUserRepository, UserRepository>();
 
             // Register identity stores if using custom SQLite implementation
             container.RegisterType<IUserStore<ApplicationUser>, SqliteUserStore>();
