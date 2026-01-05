@@ -9,6 +9,8 @@ using EventRegistrationSystem.Models;
 using EventRegistrationSystem.Repositories;
 using Microsoft.AspNet.Identity.EntityFramework;
 using EventRegistrationSystem.Identity;
+using EventRegistrationSystem.Validation;
+using EventRegistrationSystem.Extensions;
 using Unity;
 
 namespace EventRegistrationSystem.Controllers
@@ -129,19 +131,44 @@ namespace EventRegistrationSystem.Controllers
         [ValidateAntiForgeryToken]
         public async Task<ActionResult> Register(RegisterViewModel model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            // Additional server-side validation
+            var userValidationService = new UserValidationService(DependencyResolver.Current.GetService<IRoleRepository>());
+
+            // Validate email uniqueness (async)
+            var emailValidation = await userValidationService.ValidateEmailUniquenessAsync(model.Email);
+            if (!emailValidation.IsValid)
+            {
+                ModelState.AddModelError("Email", emailValidation.ErrorMessage);
+                return View(model);
+            }
+
+            // Validate password complexity
+            var passwordValidation = userValidationService.ValidatePasswordComplexity(model.Password);
+            if (!passwordValidation.IsValid)
+            {
+                ModelState.AddModelError("Password", passwordValidation.ErrorMessage);
+                return View(model);
+            }
+
+            try
             {
                 var user = new ApplicationUser { UserName = model.Email, Email = model.Email };
                 var result = await UserManager.CreateAsync(user, model.Password);
+
                 if (result.Succeeded)
                 {
+                    // Invalidate email validation cache since email is now registered
+                    CachedValidationService.InvalidateEmailCache(model.Email);
+
                     await SignInManager.SignInAsync(user, isPersistent: false, rememberBrowser: false);
 
                     // Check if this is the first user
                     var roleRepository = DependencyResolver.Current.GetService<IRoleRepository>();
-                    //var userStore = new UserStore<ApplicationUser>(new ApplicationDbContext());
-                    //bool isFirstUser = userStore.Users.Count() == 1;
-
                     bool isFirstUser = await IsFirstUserAsync();
 
                     // Add user to default role
@@ -151,18 +178,22 @@ namespace EventRegistrationSystem.Controllers
                     if (isFirstUser)
                     {
                         roleRepository.AddUserToRole(user.Id, Authorization.Roles.Admin);
+                        TempData["SuccessMessage"] = "Welcome! Your account has been created with administrator privileges as the first user.";
                     }
-
-
-                    // For more information on how to enable account confirmation and password reset please visit https://go.microsoft.com/fwlink/?LinkID=320771
-                    // Send an email with this link
-                    // string code = await UserManager.GenerateEmailConfirmationTokenAsync(user.Id);
-                    // var callbackUrl = Url.Action("ConfirmEmail", "Account", new { userId = user.Id, code = code }, protocol: Request.Url.Scheme);
-                    // await UserManager.SendEmailAsync(user.Id, "Confirm your account", "Please confirm your account by clicking <a href=\"" + callbackUrl + "\">here</a>");
+                    else
+                    {
+                        TempData["SuccessMessage"] = "Your account has been created successfully.";
+                    }
 
                     return RedirectToAction("Index", "Home");
                 }
+
                 AddErrors(result);
+            }
+            catch (System.Exception ex)
+            {
+                ModelState.AddModelError("", "An error occurred during registration. Please try again.");
+                // Log the exception in a real application
             }
 
             // If we got this far, something failed, redisplay form
@@ -405,6 +436,26 @@ namespace EventRegistrationSystem.Controllers
         public ActionResult ExternalLoginFailure()
         {
             return View();
+        }
+
+        //
+        // POST: /Account/CheckEmailUnique
+        [HttpPost]
+        [AllowAnonymous]
+        public async Task<JsonResult> CheckEmailUnique(string email)
+        {
+            try
+            {
+                var userValidationService = new UserValidationService(DependencyResolver.Current.GetService<IRoleRepository>());
+                var validation = await userValidationService.ValidateEmailUniquenessAsync(email);
+
+                return Json(new { isUnique = validation.IsValid });
+            }
+            catch
+            {
+                // Return true to allow server-side validation to handle any errors
+                return Json(new { isUnique = true });
+            }
         }
 
         protected override void Dispose(bool disposing)
